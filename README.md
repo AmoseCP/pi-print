@@ -5,7 +5,10 @@
 - 支持 PDF、图片（JPG/PNG/GIF/TIFF）、TXT；安装 LibreOffice 后还支持 Word、Excel、PPT（以及 ODT/ODS/ODP/RTF/CSV）
 - 可以设置份数、单/双面、彩色/黑白、页码范围，有多台打印机时还能选择打印机
 - 打印队列实时刷新，可以取消任务；有打开密码或已损坏的 PDF 会直接提示原因，不会卡在队列里
-- 可选 PIN 码
+- 单个文件不超过 500 MB（可调），一次选多少个文件都行，不限总大小；文件逐个上传，某个失败不影响其他文件
+- 打印完自动清理：文件交给打印机后立刻从服务器删除，CUPS 也不保留副本；结束的任务 30 分钟后从列表移除
+- 网页右上角可切换中文 / English，页面上有“打印须知”说明各项限制
+- 可选 PIN 码（默认关闭，见下文“设置 PIN 码”）
 - 支持“添加到主屏幕”，在手机上像 App 一样使用
 - 页面会跟随系统的深色模式
 - 完整支持中文：中文文件名、GBK 编码的 TXT/CSV、使用宋体或微软雅黑的 Office 文档都能正常打印（见下文“中文支持”）
@@ -14,11 +17,41 @@
 
 两种方式任选其一，最后都会执行 `install.sh`。
 
-**方式一：拷整个文件夹**
+下面命令里有两处要换成你自己的：
+
+- `pi` → 你登录树莓派的**用户名**（用 Raspberry Pi Imager 烧录系统时设置的那个；老系统默认是 `pi`）
+- `raspberrypi` → 树莓派的**主机名**（默认是 `raspberrypi`，烧录时可能改过）。不确定的话，直接用树莓派的 IP 地址，可以在路由器后台的设备列表里查到
+
+先确认能登录：`ssh pi@raspberrypi.local`，输入密码后能看到树莓派的命令行提示符，再往下做。
+
+### 方式一：单文件安装包（推荐）
+
+在电脑上进入项目文件夹，生成安装包并传到树莓派：
 
 ```bash
-scp -r pi-print 用户名@raspberrypi.local:~
-ssh 用户名@raspberrypi.local
+cd pi-print
+./build.sh                                          # 生成 dist/pi-print-setup.sh
+scp dist/pi-print-setup.sh pi@raspberrypi.local:~   # 传到树莓派的主目录
+```
+
+登录树莓派运行：
+
+```bash
+ssh pi@raspberrypi.local
+bash pi-print-setup.sh              # 完整安装
+bash pi-print-setup.sh --no-office  # 或：精简安装，只打印 PDF/图片/TXT
+```
+
+它会在当前目录解出 `pi-print/` 文件夹，再自动运行 `sudo ./install.sh`（会要求输入树莓派的登录密码）。安装包是生成出来的，**改了代码要重新运行 `./build.sh`**，不要手动编辑它。也适合用 U 盘或聊天工具只传一个文件的场合。
+
+### 方式二：拷整个文件夹
+
+注意要在 `pi-print` 的**上一级目录**运行 `scp`：
+
+```bash
+cd pi-print/..                                      # 回到上一级目录
+scp -r pi-print pi@raspberrypi.local:~
+ssh pi@raspberrypi.local
 cd pi-print
 chmod +x install.sh
 sudo ./install.sh              # 完整安装
@@ -26,26 +59,9 @@ sudo ./install.sh              # 完整安装
 sudo ./install.sh --no-office  # 不装 LibreOffice，只打印 PDF/图片/TXT
 ```
 
-**方式二：单文件安装包**
-
-适合用 U 盘或聊天工具只传一个文件的场合。先在电脑上生成安装包：
-
-```bash
-./build.sh                     # 生成 dist/pi-print-setup.sh
-```
-
-把 `dist/pi-print-setup.sh` 拷到树莓派上运行：
-
-```bash
-bash pi-print-setup.sh              # 完整安装
-bash pi-print-setup.sh --no-office  # 精简安装
-```
-
-它会在当前目录解出 `pi-print/` 文件夹，再自动运行 `sudo ./install.sh`。安装包是生成出来的，**改了代码要重新运行 `./build.sh`**，不要手动编辑它。
-
 装好后，在局域网内打开 `http://raspberrypi.local:8080`（`raspberrypi` 换成你树莓派的主机名，或者用脚本最后显示的 IP 地址）。
 
-两种方式都可以重复运行来升级，`/etc/pi-print.env` 里的设置会保留。
+两种方式都可以重复运行来升级，`/etc/pi-print.env` 里的设置会保留（所以升级后新的默认值不会覆盖你原来的设置，需要的话手动改，见下文“配置”）。
 
 建议使用 Raspberry Pi OS Bookworm 或更新版本。Pi 4/5 体验最好；Pi 3 和 Zero 2 W 也能用，只是转换 Office 文档会比较慢（每个文件十几秒到几十秒）。
 
@@ -85,11 +101,61 @@ bash pi-print-setup.sh --no-office  # 精简安装
 |---|---|---|
 | `PRINT_PORT` | 端口。改成 `80` 后访问地址可以不带端口号 | `8080` |
 | `PRINT_PIN` | 访问 PIN 码，留空表示不需要 | 空 |
-| `PRINT_NAME` | 页面标题 | 打印站 |
-| `PRINT_MAX_MB` | 单个文件上限（MB） | `50` |
+| `PRINT_NAME` | 页面标题。留空时按页面语言显示“打印站”或“Print Station” | 空 |
+| `PRINT_MAX_MB` | **单个文件**的大小上限（MB）。不限文件个数和总大小 | `500` |
 | `PRINT_PAPER` | 纸张：`A4` / `Letter` / `Legal`。留空则用打印机自己的默认纸张 | `A4` |
 
 改完执行 `sudo systemctl restart pi-print` 生效。
+
+例如把单个文件上限改成 500 MB：
+
+```bash
+sudo sed -i 's/^PRINT_MAX_MB=.*/PRINT_MAX_MB=500/' /etc/pi-print.env
+sudo systemctl restart pi-print
+```
+
+**关于大文件：**
+
+- 网页把文件一个一个上传，所以只限制单个文件，不限总大小。服务器每次只需要放得下当前这个文件。
+- 处理一个文件时 SD 卡上大约需要它 2～3 倍的空间（上传暂存 + 打印队列，CUPS 打印时再复制一份）。500 MB 的文件大约需要 **1.5 GB 空闲空间**，用 `df -h /` 查看。空间不够时网页会直接提示，不会传到一半失败。
+- 暂存文件放在 `/var/lib/pi-print/tmp`，不占内存；服务重启时会清掉残留文件。
+- 通过 Wi-Fi 上传几百 MB 需要一两分钟，进度条走完后还要再处理一会儿，页面会显示“上传完成，正在处理…”。
+
+### 打印完自动清理
+
+- 上传的文件在交给 CUPS 后立刻删除；转换产生的中间 PDF 也一样。
+- 安装脚本会运行 `cupsctl PreserveJobFiles=No`，让 CUPS 打印完就删掉它自己的副本（CUPS 默认会保留一天）。
+- 网页上结束的任务（已完成、失败、已取消）30 分钟后从列表移除，最多保留最近 30 条。
+
+### 设置 PIN 码
+
+PIN 码默认是关闭的，所以打开网页时不会要求输入。要启用：
+
+```bash
+sudo sed -i 's/^PRINT_PIN=.*/PRINT_PIN=2468/' /etc/pi-print.env   # 2468 换成你想要的数字
+sudo systemctl restart pi-print
+curl -s http://127.0.0.1:8080/api/info                          # 看到 "needPin":true 就说明生效了
+```
+
+之后每台设备第一次打开网页需要输入 PIN，输对后一个月内不用再输（换浏览器或清除 Cookie 后需要重新输入）。想关掉就把 `PRINT_PIN=` 后面清空再重启。
+
+### 用 nginx 转发到 80 端口
+
+如果树莓派上已经有 nginx 占用 80 端口，保持 `PRINT_PORT=8080`，在 nginx 的 `server` 块里加上：
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    client_max_body_size 510m;        # 比 PRINT_MAX_MB 多 10 MB 左右
+    proxy_request_buffering off;      # 边收边转，不在 nginx 再暂存一份
+    proxy_send_timeout 600s;
+    proxy_read_timeout 600s;
+}
+```
+
+然后 `sudo nginx -t && sudo systemctl reload nginx`。忘了改 `client_max_body_size` 的话，nginx 会在文件到达打印服务之前就拒绝它（默认只允许 1 MB），网页上会显示上传失败。
 
 ## 常用命令
 
@@ -127,4 +193,4 @@ build.sh             生成单文件安装包 dist/pi-print-setup.sh
 
 - 只在局域网内使用。不要在路由器上做端口转发，把它暴露到公网。
 - 在宿舍、办公室这类人多的网络里，建议设置 `PRINT_PIN`。
-- 上传的文件在提交给 CUPS 后会立即删除，服务端不会保留副本。
+- 上传的文件在提交给 CUPS 后会立即删除，CUPS 打印完也会删掉它的副本，服务端不保留任何文件。

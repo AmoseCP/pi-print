@@ -63,6 +63,34 @@ button { cursor: pointer; }
 .printer-state[data-state="none"] .dot { background: var(--m); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 25%, transparent); } }
 
+.bar-end { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bar-end .printer-state { min-width: 0; }
+.bar-end .printer-state .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lang-btn {
+  display: flex; align-items: center; gap: 5px; flex: none; height: 30px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--sheet);
+  color: var(--k2); font-size: 13px; font-weight: 550;
+}
+.lang-btn .ic { width: 16px; height: 16px; }
+.lang-btn:hover { color: var(--c); border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
+
+/* ---------- 打印须知 ---------- */
+.rules {
+  margin-top: 14px; font-size: 14px; color: var(--k2);
+  background: var(--sheet); border: 1px solid var(--line); border-radius: 12px;
+}
+.rules summary {
+  display: flex; align-items: center; gap: 8px; padding: 11px 14px;
+  cursor: pointer; list-style: none; color: var(--k); font-weight: 550;
+}
+.rules summary::-webkit-details-marker { display: none; }
+.rules summary .ic { width: 18px; height: 18px; color: var(--c); }
+.rules summary .chev { margin-left: auto; color: var(--k2); transition: transform .2s; }
+.rules[open] summary .chev { transform: rotate(180deg); }
+.rules ul { margin: 0; padding: 0 14px 12px 40px; }
+.rules li { margin: 4px 0; line-height: 1.55; }
+.rules li b { color: var(--k); font-weight: 600; }
+
 /* ---------- 上传纸面：带印刷裁切标记 ---------- */
 .sheet-wrap {
   --pad: 22px; --ml: 15px;

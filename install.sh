@@ -48,10 +48,10 @@ if [[ ! -f /etc/pi-print.env ]]; then
 PRINT_PORT=8080
 # 访问 PIN 码，留空表示不需要
 PRINT_PIN=
-# 页面标题
-PRINT_NAME=打印站
-# 单个文件上限（MB）
-PRINT_MAX_MB=50
+# 页面标题；留空则按页面语言显示“打印站”或“Print Station”
+PRINT_NAME=
+# 单个文件上限（MB）；一次选多少个文件不限
+PRINT_MAX_MB=500
 # 纸张：A4 / Letter / Legal；留空则用打印机自己的默认纸张
 PRINT_PAPER=A4
 EOF
@@ -63,6 +63,12 @@ echo "==> 注册并启动 systemd 服务"
 install -m 644 "$SRC/pi-print.service" /etc/systemd/system/pi-print.service
 systemctl daemon-reload
 systemctl enable --now cups
+
+echo "==> 设置 CUPS：打印完成后立即删除文件"
+# CUPS 默认把打印过的文件再保留一天（PreserveJobFiles 86400），大文件很快会占满 SD 卡
+if ! cupsctl PreserveJobFiles=No; then
+  echo "（警告：没能修改 CUPS 设置，打印过的文件可能会保留一天。可手动在 /etc/cups/cupsd.conf 加一行 PreserveJobFiles No）" >&2
+fi
 systemctl enable pi-print
 systemctl restart pi-print
 
